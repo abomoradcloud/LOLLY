@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="description" content="Lolly is an offline productivity companion with an Egyptian Arabic personality.">
+  <meta name="theme-color" content="#281c38">
+  <title>Lolly · لولي</title>
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    #loading { position: fixed; inset: 0; display: grid; place-content: center;
+      background: #f8f4ed; color: #281c38; font: 600 16px system-ui, sans-serif; }
+    @media (prefers-color-scheme: dark) {
+      #loading { background: #1a1523; color: #f7ebf4; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" role="status">Opening Lolly…</div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

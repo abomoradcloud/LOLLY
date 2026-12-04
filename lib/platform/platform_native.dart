@@ -1,0 +1,100 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+
+import '../data/android_sqlite.dart';
+import '../data/desktop_sqlite.dart';
+import '../data/sql_repository.dart';
+import '../domain/models.dart';
+import '../domain/repository.dart';
+import 'chiptune.dart';
+import 'platform_contract.dart';
+
+Future<WorkspaceRepository> openRepository() async {
+  final driver = Platform.isAndroid
+      ? AndroidSqlite()
+      : DesktopSqlite(
+          path.join(
+            (await getApplicationSupportDirectory()).path,
+            'lolly.sqlite',
+          ),
+        );
+  final repository = SqlRepository(driver);
+  try {
+    await repository.initialize();
+    return repository;
+  } catch (_) {
+    await repository.close();
+    rethrow;
+  }
+}
+
+Future<ExportResult> writeExport(String contents) async {
+  final directory = await getApplicationDocumentsDirectory();
+  await directory.create(recursive: true);
+  final file = File(path.join(directory.path, exportFilename));
+  final pending = File('${file.path}.tmp');
+  await pending.writeAsString(contents, flush: true);
+  await pending.rename(file.path);
+  return ExportResult(message: 'Export saved to ${file.path}', path: file.path);
+}
+
+PlatformServices createPlatformServices() => NativeServices();
+
+final class NativeServices extends PlatformServices {
+  final _cues = ChiptuneCues();
+
+  @override
+  bool get hasFloatingCompanion => Platform.isWindows;
+
+  @override
+  bool get hasAudio => Platform.isWindows || Platform.isAndroid;
+
+  @override
+  bool get hasNotifications => Platform.isAndroid || Platform.isWindows;
+
+  @override
+  Future<void> sound(
+    CompanionEvent event,
+    Preferences settings, {
+    Duration? duration,
+  }) async {
+    if (!hasAudio) return;
+    final bytes = _cues.forEvent(event, settings, duration: duration);
+    if (bytes != null) {
+      await nativePlatformChannel.invokeMethod<void>('play', bytes);
+    }
+  }
+
+  @override
+  Future<void> stopSound() async {
+    if (hasAudio) await nativePlatformChannel.invokeMethod<void>('stop');
+  }
+
+  @override
+  Future<void> schedule(Period period, DateTime target) async {
+    if (!Platform.isAndroid) return;
+    await nativePlatformChannel.invokeMethod<void>('schedule', {
+      'target': target.millisecondsSinceEpoch,
+      'body': periodNotification(period),
+    });
+  }
+
+  @override
+  Future<void> cancelNotification() async {
+    if (hasNotifications) {
+      await nativePlatformChannel.invokeMethod<void>('cancelNotification');
+    }
+  }
+
+  @override
+  Future<void> notify(Period period) async {
+    if (Platform.isWindows) {
+      await nativePlatformChannel.invokeMethod<void>(
+        'notify',
+        periodNotification(period),
+      );
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.dart_tool/
+.dart-tool/
+.local-state/
+.flutter-plugins-dependencies
+build/
+android/local.properties
+android/.gradle/
+**/ephemeral/
+.DS_Store
+*.iml
+

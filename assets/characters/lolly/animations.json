@@ -1,0 +1,97 @@
+{
+  "character": "Lolly / لولي",
+  "style": "Classic pixel-art concept",
+  "outfit": "Red with gold accents",
+  "logical_frame_size": [
+    32,
+    32
+  ],
+  "source_atlas": "lolly_character_reference_atlas.png",
+  "notes": [
+    "These are normalized 32x32 prototype frames derived from the generated concept atlas.",
+    "Review and manually refine frame consistency before production use.",
+    "Some animation rows are pose variations rather than fully fluid motion sequences."
+  ],
+  "animations": {
+    "idle": {
+      "description": "Idle / blinking / subtle waiting",
+      "file": "idle_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 220
+    },
+    "happy": {
+      "description": "Happy / task completion celebration",
+      "file": "happy_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 140
+    },
+    "dance": {
+      "description": "Dance / celebratory movement",
+      "file": "dance_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 140
+    },
+    "focus": {
+      "description": "Focus / attentive working poses",
+      "file": "focus_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 220
+    },
+    "annoyed": {
+      "description": "Annoyed / procrastination reactions",
+      "file": "annoyed_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 220
+    },
+    "sleepy": {
+      "description": "Sleepy / yawning",
+      "file": "sleepy_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 220
+    },
+    "preparing_to_leave": {
+      "description": "Preparing to leave / gathering belongings",
+      "file": "preparing_to_leave_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 220
+    },
+    "leaving_comeback": {
+      "description": "Leaving and comeback / farewell and return poses",
+      "file": "leaving_comeback_spritesheet.png",
+      "frames": 8,
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_duration_ms": 140
+    }
+  }
+}

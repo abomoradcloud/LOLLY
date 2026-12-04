@@ -1,0 +1,54 @@
+name: lolly
+description: An offline Egyptian pixel-art productivity companion.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.1
+  ffi: ^2.2.0
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  web: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  test: ^1.32.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/dialogue.json
+    - assets/characters/lolly/animations.json
+    - assets/characters/lolly/idle_spritesheet.png
+    - assets/characters/lolly/happy_spritesheet.png
+    - assets/characters/lolly/dance_spritesheet.png
+    - assets/characters/lolly/focus_spritesheet.png
+    - assets/characters/lolly/annoyed_spritesheet.png
+    - assets/characters/lolly/sleepy_spritesheet.png
+    - assets/characters/lolly/preparing_to_leave_spritesheet.png
+    - assets/characters/lolly/leaving_comeback_spritesheet.png
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-NotoNaskhArabic.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
+    - family: Noto Naskh Arabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
+
