@@ -3,6 +3,10 @@ name: Build Lolly
 on:
   pull_request:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -129,3 +133,45 @@ jobs:
           name: lolly-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+  release:
+    name: Publish release assets
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [web, windows, linux, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download web build
+        uses: actions/download-artifact@v4
+        with:
+          name: lolly-web
+          path: release-assets/web
+      - name: Download Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: lolly-windows-x64
+          path: release-assets/windows-x64
+      - name: Download Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: lolly-linux-x64
+          path: release-assets/linux
+      - name: Download Android build
+        uses: actions/download-artifact@v4
+        with:
+          name: lolly-android-apk
+          path: release-assets/android
+      - name: Package web and Windows builds
+        run: |
+          (cd release-assets/web && zip -qr "$RUNNER_TEMP/lolly-web.zip" .)
+          (cd release-assets/windows-x64 && zip -qr "$RUNNER_TEMP/lolly-windows-x64.zip" .)
+        shell: bash
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ runner.temp }}/lolly-web.zip
+            ${{ runner.temp }}/lolly-windows-x64.zip
+            release-assets/linux/lolly-linux-x64.tar.gz
+            release-assets/android/app-release.apk
