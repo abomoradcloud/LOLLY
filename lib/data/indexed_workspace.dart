@@ -12,23 +12,23 @@ final class IndexedWorkspace implements WorkspaceRecordStore {
   static const _store = 'records';
   static final _key = 'workspace'.toJS;
   final web.IDBDatabase _database;
-  final void Function() _release;
-  bool _closed = false;
+  final Future<void> Function() _release;
+  Future<void>? _closing;
 
   static Future<IndexedWorkspace> open() async {
     final release = await _claimWorkspace();
     try {
       return IndexedWorkspace._(await _openDatabase(), release);
     } catch (_) {
-      release();
+      await release();
       rethrow;
     }
   }
 
-  static Future<void Function()> _claimWorkspace() async {
+  static Future<Future<void> Function()> _claimWorkspace() async {
     final navigator = web.window.navigator;
-    if (!navigator.hasProperty('locks'.toJS).toDart) return () {};
-    final claimed = Completer<void Function()>();
+    if (!navigator.hasProperty('locks'.toJS).toDart) return () async {};
+    final claimed = Completer<void>();
     final released = Completer<JSAny?>();
     final callback = ((web.Lock? lock) {
       if (lock == null) {
@@ -39,24 +39,31 @@ final class IndexedWorkspace implements WorkspaceRecordStore {
         );
         released.complete();
       } else {
-        claimed.complete(() => released.complete());
+        claimed.complete();
       }
       return released.future.toJS;
     }).toJS;
+    final request = navigator.locks
+        .request(
+          'lolly-workspace',
+          web.LockOptions(ifAvailable: true),
+          callback,
+        )
+        .toDart;
     unawaited(
-      navigator.locks
-          .request(
-            'lolly-workspace',
-            web.LockOptions(ifAvailable: true),
-            callback,
-          )
-          .toDart
-          .then<void>((_) {})
-          .catchError((Object error, StackTrace stack) {
-            if (!claimed.isCompleted) claimed.completeError(error, stack);
-          }),
+      request.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stack) {
+          if (!claimed.isCompleted) claimed.completeError(error, stack);
+        },
+      ),
     );
-    return claimed.future;
+    await claimed.future;
+    return () async {
+      released.complete();
+      // The request settles after the browser releases the Web Lock.
+      await request;
+    };
   }
 
   static Future<web.IDBDatabase> _openDatabase() {
@@ -143,10 +150,10 @@ final class IndexedWorkspace implements WorkspaceRecordStore {
   }
 
   @override
-  Future<void> close() async {
-    if (_closed) return;
-    _closed = true;
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
     _database.close();
-    _release();
+    await _release();
   }
 }

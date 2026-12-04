@@ -252,7 +252,9 @@ LRESULT LollyPlatform::WindowMessage(UINT message, WPARAM wparam, LPARAM lparam)
       if (resizing_) {
         POINT cursor{};
         GetCursorPos(&cursor);
-        requested_width_ = std::clamp(resize_start_width_ + cursor.x - resize_start_x_, 180, 420);
+        const int cursor_x = static_cast<int>(cursor.x);
+        requested_width_ =
+            std::clamp(resize_start_width_ + cursor_x - resize_start_x_, 180, 420);
       }
       return 0;
     case WM_LBUTTONUP:

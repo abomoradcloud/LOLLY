@@ -21,19 +21,33 @@ void main() {
     final catalog = DialogueCatalog.fromJson(
       await rootBundle.loadString('assets/dialogue.json'),
     );
-    Future<Workspace> open() async {
+    Future<void> withWorkspace(Future<void> Function(Workspace) verify) async {
       final repository = await openRepository();
-      final sprites = await LollySpriteLibrary.load(rootBundle);
-      expect(sprites.issues, isEmpty);
-      final workspace = Workspace(
-        repository,
-        createPlatformServices(),
-        SystemClock(),
-        catalog,
-        sprites: sprites,
-      );
-      await workspace.initialize();
-      return workspace;
+      try {
+        final sprites = await LollySpriteLibrary.load(rootBundle);
+        final workspace = Workspace(
+          repository,
+          createPlatformServices(),
+          SystemClock(),
+          catalog,
+          sprites: sprites,
+        );
+        try {
+          expect(sprites.issues, isEmpty);
+          await workspace.initialize();
+          await tester.pumpWidget(LollyApp(workspace: workspace));
+          await tester.pump(const Duration(milliseconds: 300));
+          await verify(workspace);
+        } finally {
+          try {
+            await tester.pumpWidget(const SizedBox.shrink());
+          } finally {
+            workspace.dispose();
+          }
+        }
+      } finally {
+        await repository.close();
+      }
     }
 
     Future<void> waitFor(bool Function() isReady) async {
@@ -44,21 +58,9 @@ void main() {
       expect(isReady(), isTrue);
     }
 
-    var workspace = await open();
-    Future<void> mount() async {
-      await waitFor(() => workspace.loaded);
-      await tester.pumpWidget(LollyApp(workspace: workspace));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-
-    Future<void> close() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      workspace.dispose();
-      await workspace.repository.close();
-    }
-
-    await mount();
-    try {
+    late final Task task;
+    late final int remaining;
+    await withWorkspace((workspace) async {
       expect(find.byType(LollySprite), findsOneWidget);
       final quickAdd = find.byKey(const ValueKey('quick-add'));
       await tester.ensureVisible(quickAdd);
@@ -68,7 +70,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('save-task')));
       await waitFor(() => workspace.tasks.any((task) => task.title == title));
       await tester.pump(const Duration(milliseconds: 350));
-      final task = workspace.tasks.singleWhere((task) => task.title == title);
+      task = workspace.tasks.singleWhere((task) => task.title == title);
       final complete = find.byKey(ValueKey('task-check-${task.id}'));
       await tester.ensureVisible(complete);
       await tester.tap(complete);
@@ -85,11 +87,10 @@ void main() {
       await waitFor(() => workspace.timer.status == RunStatus.running);
       await tester.tap(timer);
       await waitFor(() => workspace.timer.status == RunStatus.paused);
-      final remaining = workspace.timer.remainingMs;
+      remaining = workspace.timer.remainingMs;
+    });
 
-      await close();
-      workspace = await open();
-      await mount();
+    await withWorkspace((workspace) async {
       expect(workspace.timer.status, RunStatus.paused);
       expect(workspace.timer.remainingMs, remaining);
       expect(
@@ -98,8 +99,6 @@ void main() {
       );
       await workspace.reset();
       await workspace.deleteTask(task);
-    } finally {
-      await close();
-    }
+    });
   });
 }
