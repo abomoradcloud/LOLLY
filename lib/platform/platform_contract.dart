@@ -1,10 +1,22 @@
 import 'package:flutter/services.dart';
 
+import '../domain/focus.dart';
 import '../domain/models.dart';
 
 const nativePlatformChannel = MethodChannel('lolly/platform');
+const androidFocusChannel = MethodChannel('lolly/android_focus');
 
 abstract class PlatformServices {
+  bool get hasPageCompanion => false;
+  bool get hasAndroidCompanion => false;
+  bool get needsOverlayPermission => false;
+  Future<void> requestOverlayPermission() async {}
+  Future<void> refreshPermissions() async {}
+  Future<void> updateFocusCompanion(
+    TimerState timer,
+    Preferences settings, {
+    bool completed = false,
+  }) async {}
   bool get hasFloatingCompanion;
   bool get hasAudio;
   bool get hasNotifications;

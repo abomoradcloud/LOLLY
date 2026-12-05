@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../application/workspace.dart';
 import '../domain/models.dart';
 import '../platform/floating_companion.dart';
+import '../platform/platform_services.dart';
+import 'compact_companion.dart';
 import 'dashboard.dart';
 import 'design.dart';
 import 'focus_page.dart';
@@ -71,6 +73,7 @@ class _LollyAppState extends State<LollyApp> with WidgetsBindingObserver {
       unawaited(widget.workspace.tick(resumed: true));
       widget.workspace.setCharacterVisible(true);
       widget.workspace.touch();
+      unawaited(_router.refreshAndroidPermissions());
     }
   }
 
@@ -134,8 +137,15 @@ class WorkspaceRouter extends RouterDelegate<WorkspacePage>
     with ChangeNotifier, PopNavigatorRouterDelegateMixin<WorkspacePage> {
   WorkspaceRouter(this.workspace) {
     companion.attach();
+    if (workspace.platform.hasAndroidCompanion) {
+      androidFocusChannel.setMethodCallHandler((call) async {
+        if (call.method == 'openFocus') go(WorkspacePage.focus);
+      });
+      unawaited(_loadAndroidCompanion());
+    }
   }
   final Workspace workspace;
+  final _stageKey = GlobalKey();
   WorkspacePage _active = WorkspacePage.overview;
   String? _task;
   late final FloatingCompanion companion = FloatingCompanion(
@@ -157,6 +167,33 @@ class WorkspaceRouter extends RouterDelegate<WorkspacePage>
   Future<void> setNewRoutePath(WorkspacePage configuration) {
     _active = configuration;
     return SynchronousFuture(null);
+  }
+
+  Future<void> _loadAndroidCompanion() async {
+    try {
+      if (await androidFocusChannel.invokeMethod<bool>('takeOpenFocus') ==
+              true &&
+          !_disposed) {
+        go(WorkspacePage.focus);
+      }
+      await refreshAndroidPermissions();
+    } on PlatformException catch (error, stack) {
+      workspace.logError(error, stack);
+    }
+  }
+
+  bool _disposed = false;
+
+  Future<void> refreshAndroidPermissions() async {
+    if (!workspace.platform.hasAndroidCompanion) return;
+    try {
+      await workspace.platform.refreshPermissions();
+      if (_disposed) return;
+      workspace.refreshFocusCompanion();
+      notifyListeners();
+    } on PlatformException catch (error, stack) {
+      workspace.logError(error, stack);
+    }
   }
 
   void go(WorkspacePage page) {
@@ -193,6 +230,9 @@ class WorkspaceRouter extends RouterDelegate<WorkspacePage>
             final Widget content = switch (_active) {
               WorkspacePage.overview => Dashboard(
                 workspace: workspace,
+                stageKey: workspace.platform.hasPageCompanion
+                    ? _stageKey
+                    : null,
                 onFocus: focusTask,
                 showTasks: () => go(WorkspacePage.tasks),
                 toggleCompanion: toggle,
@@ -227,6 +267,7 @@ class WorkspaceRouter extends RouterDelegate<WorkspacePage>
               go: go,
               content: content,
               toggleCompanion: toggle,
+              stageKey: _stageKey,
             );
           },
         ),
@@ -237,30 +278,101 @@ class WorkspaceRouter extends RouterDelegate<WorkspacePage>
 
   @override
   void dispose() {
+    _disposed = true;
+    if (workspace.platform.hasAndroidCompanion) {
+      androidFocusChannel.setMethodCallHandler(null);
+    }
     companion.dispose();
     super.dispose();
   }
 }
 
-class _WorkspaceShell extends StatelessWidget {
+class _WorkspaceShell extends StatefulWidget {
   const _WorkspaceShell({
     required this.active,
     required this.workspace,
     required this.go,
     required this.content,
     required this.toggleCompanion,
+    required this.stageKey,
   });
   final WorkspacePage active;
   final Workspace workspace;
   final ValueChanged<WorkspacePage> go;
   final Widget content;
   final VoidCallback toggleCompanion;
+  final GlobalKey stageKey;
+
+  @override
+  State<_WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends State<_WorkspaceShell> {
+  final _scroll = ScrollController();
+  bool _stageVisible = true;
+  bool _measurementScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_measureStageAfterLayout);
+  }
+
+  void _measureStageAfterLayout() {
+    if (!widget.workspace.platform.hasPageCompanion ||
+        widget.active != WorkspacePage.overview ||
+        _measurementScheduled) {
+      return;
+    }
+    _measurementScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measurementScheduled = false;
+      _updateStageVisibility();
+    });
+  }
+
+  void _updateStageVisibility() {
+    if (!mounted || !widget.workspace.platform.hasPageCompanion) return;
+    final stageContext = widget.stageKey.currentContext;
+    final stage = stageContext?.findRenderObject();
+    final viewport = stageContext == null
+        ? null
+        : Scrollable.maybeOf(stageContext)?.context.findRenderObject();
+    if (stage is! RenderBox ||
+        !stage.hasSize ||
+        viewport is! RenderBox ||
+        !viewport.hasSize) {
+      return;
+    }
+    final visible = (stage.localToGlobal(Offset.zero) & stage.size).overlaps(
+      viewport.localToGlobal(Offset.zero) & viewport.size,
+    );
+    if (visible != _stageVisible) setState(() => _stageVisible = visible);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, limits) {
+      final _WorkspaceShell(
+        :active,
+        :workspace,
+        :go,
+        :content,
+        :toggleCompanion,
+      ) = widget;
       final wide = limits.maxWidth >= 760;
       final margin = wide ? 30.0 : 16.0;
+      _measureStageAfterLayout();
+      final showCompanion =
+          workspace.platform.hasPageCompanion &&
+          workspace.timer.status != RunStatus.ready &&
+          (active != WorkspacePage.overview || !_stageVisible);
       return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
@@ -320,38 +432,56 @@ class _WorkspaceShell extends StatelessWidget {
                       ),
                     ),
                   Expanded(
-                    child: Column(
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        if (workspace.error case final String message)
-                          MaterialBanner(
-                            content: Text(message),
-                            actions: [
-                              TextButton(
-                                onPressed: workspace.dismissError,
-                                child: const Text('Dismiss'),
+                        Column(
+                          children: [
+                            if (workspace.error case final String message)
+                              MaterialBanner(
+                                content: Text(message),
+                                actions: [
+                                  TextButton(
+                                    onPressed: workspace.dismissError,
+                                    child: const Text('Dismiss'),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        Expanded(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1280),
-                              child: SingleChildScrollView(
-                                key: PageStorageKey(active.path),
-                                padding: EdgeInsets.fromLTRB(
-                                  margin,
-                                  wide ? 31 : 14,
-                                  margin,
-                                  27,
-                                ),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: content,
+                            Expanded(
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 1280,
+                                  ),
+                                  child: SingleChildScrollView(
+                                    key: PageStorageKey(active.path),
+                                    controller: _scroll,
+                                    padding: EdgeInsets.fromLTRB(
+                                      margin,
+                                      wide ? 31 : 14,
+                                      margin,
+                                      27,
+                                    ),
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: content,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
+                        if (showCompanion)
+                          PositionedDirectional(
+                            end: margin,
+                            bottom: 12,
+                            child: CompactCompanion(
+                              key: const ValueKey('page-companion'),
+                              workspace: workspace,
+                              onOpen: () => go(WorkspacePage.focus),
+                            ),
+                          ),
                       ],
                     ),
                   ),

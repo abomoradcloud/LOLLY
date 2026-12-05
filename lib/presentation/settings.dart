@@ -148,6 +148,13 @@ class SettingsPage extends StatelessWidget {
           ),
           if (workspace.platform.hasFloatingCompanion) ...[
             const Divider(height: 28),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show Lolly when focus starts'),
+              value: settings.autoShowCompanion,
+              onChanged: (value) =>
+                  workspace.setPreference('autoShowCompanion', value),
+            ),
             OutlinedButton.icon(
               onPressed: toggleCompanion,
               icon: const Icon(Icons.picture_in_picture_alt),
@@ -174,6 +181,28 @@ class SettingsPage extends StatelessWidget {
               min: .75,
               max: 1.75,
             ),
+          ],
+          if (workspace.platform.hasAndroidCompanion) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show Lolly over other apps'),
+              subtitle: const Text(
+                'Keep Lolly and your timer visible during a session.',
+              ),
+              value: settings.androidOverlay,
+              onChanged: (value) async {
+                if (await workspace.setPreference('androidOverlay', value) &&
+                    value) {
+                  if (context.mounted) await _requestAndroidOverlay(context);
+                }
+              },
+            ),
+            if (settings.androidOverlay &&
+                workspace.platform.needsOverlayPermission)
+              TextButton(
+                onPressed: () => _requestAndroidOverlay(context),
+                child: const Text('Allow display over other apps'),
+              ),
           ],
         ]),
         _group('Sound', [
@@ -245,6 +274,23 @@ class SettingsPage extends StatelessWidget {
         ]),
       ],
     );
+  }
+
+  Future<void> _requestAndroidOverlay(BuildContext context) async {
+    try {
+      await workspace.platform.requestOverlayPermission();
+    } on PlatformException catch (error, stack) {
+      workspace.logError(error, stack);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Open Android settings to allow Lolly to appear over other apps.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   ValueChanged<double>? _volume(String key) => workspace.platform.hasAudio

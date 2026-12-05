@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../application/workspace.dart';
+import '../domain/focus.dart';
 import '../domain/models.dart';
 import 'design.dart';
 
@@ -53,8 +54,9 @@ class FocusPanel extends StatelessWidget {
     final activeTasks = workspace.tasks
         .where((task) => !task.completed)
         .toList();
-    final chosenTask = activeTasks.any((task) => task.id == taskId)
-        ? taskId
+    final selectedTaskId = ready ? taskId : timer.taskId;
+    final chosenTask = activeTasks.any((task) => task.id == selectedTaskId)
+        ? selectedTaskId
         : null;
     return Panel(
       child: Column(
@@ -84,8 +86,7 @@ class FocusPanel extends StatelessWidget {
             valueListenable: workspace.remaining,
             builder: (context, ms, _) {
               final seconds = (ms + 999) ~/ 1000;
-              final text =
-                  '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+              final text = formatCountdown(ms);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

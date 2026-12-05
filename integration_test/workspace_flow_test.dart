@@ -63,14 +63,34 @@ void main() {
     await withWorkspace((workspace) async {
       expect(find.byType(LollySprite), findsOneWidget);
       final quickAdd = find.byKey(const ValueKey('quick-add'));
-      await tester.ensureVisible(quickAdd);
+      final input = find.byKey(const ValueKey('quick-task-title'));
+      await tester.ensureVisible(input);
+      await tester.enterText(input, title);
       await tester.tap(quickAdd);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.enterText(find.byKey(const ValueKey('task-title')), title);
-      await tester.tap(find.byKey(const ValueKey('save-task')));
       await waitFor(() => workspace.tasks.any((task) => task.title == title));
       await tester.pump(const Duration(milliseconds: 350));
       task = workspace.tasks.singleWhere((task) => task.title == title);
+      final actions = find.byTooltip('Actions for $title');
+      await tester.ensureVisible(actions);
+      await tester.tap(actions);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Focus on this'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final timer = find.byKey(const ValueKey('start-focus'));
+      await tester.ensureVisible(timer);
+      await tester.tap(timer);
+      await waitFor(() => workspace.timer.status == RunStatus.running);
+      expect(workspace.timer.taskId, task.id);
+      await tester.tap(timer);
+      await waitFor(() => workspace.timer.status == RunStatus.paused);
+      remaining = workspace.timer.remainingMs;
+    });
+
+    await withWorkspace((workspace) async {
+      expect(workspace.timer.status, RunStatus.paused);
+      expect(workspace.timer.remainingMs, remaining);
+      expect(workspace.timer.taskId, task.id);
       final complete = find.byKey(ValueKey('task-check-${task.id}'));
       await tester.ensureVisible(complete);
       await tester.tap(complete);
@@ -80,23 +100,6 @@ void main() {
       );
       expect(workspace.reaction.value.pose, anyOf(Pose.happy, Pose.celebrate));
       expect(workspace.progress.badges, contains('firstTask'));
-
-      final timer = find.byKey(const ValueKey('start-focus'));
-      await tester.ensureVisible(timer);
-      await tester.tap(timer);
-      await waitFor(() => workspace.timer.status == RunStatus.running);
-      await tester.tap(timer);
-      await waitFor(() => workspace.timer.status == RunStatus.paused);
-      remaining = workspace.timer.remainingMs;
-    });
-
-    await withWorkspace((workspace) async {
-      expect(workspace.timer.status, RunStatus.paused);
-      expect(workspace.timer.remainingMs, remaining);
-      expect(
-        workspace.tasks.singleWhere((item) => item.id == task.id).completed,
-        isTrue,
-      );
       await workspace.reset();
       await workspace.deleteTask(task);
     });

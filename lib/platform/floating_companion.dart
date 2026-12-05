@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../application/workspace.dart';
+import '../domain/focus.dart';
 import '../domain/lolly_animation.dart';
 import '../domain/models.dart';
 import '../presentation/design.dart';
@@ -28,12 +29,14 @@ final class FloatingCompanion extends ChangeNotifier {
   Timer? _ticker;
   LollyAnimationController? _animation;
   Object? _rendered;
+  String? _lastFocusSession;
 
   void attach() {
     if (!workspace.platform.hasFloatingCompanion) return;
     _channel.setMethodCallHandler(_receive);
     workspace.addListener(_syncPreferences);
     _connected = true;
+    _syncPreferences();
   }
 
   Future<void> toggle() async {
@@ -66,6 +69,15 @@ final class FloatingCompanion extends ChangeNotifier {
   bool? _clickThrough;
 
   void _syncPreferences() {
+    final timer = workspace.timer;
+    if (timer.period == Period.focus &&
+        timer.status == RunStatus.running &&
+        timer.id != _lastFocusSession) {
+      _lastFocusSession = timer.id;
+      if (workspace.settings.autoShowCompanion && !visible) {
+        unawaited(toggle());
+      }
+    }
     final click = workspace.settings.clickThrough;
     if (!visible || click == _clickThrough) return;
     _clickThrough = click;
@@ -149,7 +161,9 @@ final class FloatingCompanion extends ChangeNotifier {
         reducedMotion: reducedMotion,
       );
       final palette = workspace.settings.palette;
-      final signature = (width, reaction.pose, index, reaction.line, palette);
+      final line = workspace.settings.silent ? null : reaction.line;
+      final countdown = formatCountdown(workspace.remaining.value);
+      final signature = (width, reaction.pose, index, line, palette, countdown);
       if (_rendered == signature) return;
       _rendered = signature;
       final recorder = ui.PictureRecorder();
@@ -164,7 +178,6 @@ final class FloatingCompanion extends ChangeNotifier {
         ),
         paint,
       );
-      final line = workspace.settings.silent ? null : reaction.line;
       final arabic = line != null;
       final label = line ?? 'Lolly · ${paintedPose(reaction.pose)}';
       final text = TextPainter(
@@ -197,6 +210,30 @@ final class FloatingCompanion extends ChangeNotifier {
         library.frame(reaction.pose, index, palette),
         reaction.pose,
       );
+      final timerText = TextPainter(
+        text: TextSpan(
+          text: countdown,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 15 * scale,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final timerOffset = Offset(
+        (width - timerText.width) / 2,
+        height - timerText.height - 5 * scale,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          (timerOffset & timerText.size).inflate(3 * scale),
+          Radius.circular(4 * scale),
+        ),
+        Paint()..color = plum,
+      );
+      timerText.paint(canvas, timerOffset);
+      timerText.dispose();
       final picture = recorder.endRecording();
       final image = await picture.toImage(width, height);
       picture.dispose();

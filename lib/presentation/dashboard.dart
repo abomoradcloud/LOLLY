@@ -14,12 +14,14 @@ import 'tasks.dart';
 class Dashboard extends StatelessWidget {
   const Dashboard({
     super.key,
+    this.stageKey,
     required this.workspace,
     required this.onFocus,
     required this.showTasks,
     required this.toggleCompanion,
     required this.floating,
   });
+  final Key? stageKey;
   final Workspace workspace;
   final FocusTask onFocus;
   final VoidCallback showTasks, toggleCompanion;
@@ -60,9 +62,12 @@ class Dashboard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         PageHeading('$greeting.', 'Make room for a little progress today.'),
+        const SizedBox(height: 14),
+        _QuickTaskCapture(workspace: workspace),
         const SizedBox(height: 22),
         AdaptivePair(
           first: CharacterStage(
+            key: stageKey,
             workspace: workspace,
             toggleCompanion: toggleCompanion,
             floating: floating,
@@ -109,13 +114,6 @@ class Dashboard extends StatelessWidget {
                     workspace: workspace,
                     onFocus: onFocus,
                   ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const ValueKey('quick-add'),
-                  onPressed: () => editTask(context, workspace),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Quick add'),
-                ),
               ],
             ),
           ),
@@ -126,6 +124,58 @@ class Dashboard extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _QuickTaskCapture extends StatefulWidget {
+  const _QuickTaskCapture({required this.workspace});
+
+  final Workspace workspace;
+
+  @override
+  State<_QuickTaskCapture> createState() => _QuickTaskCaptureState();
+}
+
+class _QuickTaskCaptureState extends State<_QuickTaskCapture> {
+  final _title = TextEditingController();
+  bool _saving = false;
+
+  Future<void> _submit() async {
+    final title = _title.text.trim();
+    if (_saving || title.isEmpty) return;
+    setState(() => _saving = true);
+    final saved = await widget.workspace.saveTask(TaskDraft(title: title));
+    if (!mounted) return;
+    if (saved) _title.clear();
+    setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          key: const ValueKey('quick-task-title'),
+          controller: _title,
+          readOnly: _saving,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(labelText: 'New task'),
+          onSubmitted: (_) => _submit(),
+        ),
+      ),
+      const SizedBox(width: 8),
+      FilledButton(
+        key: const ValueKey('quick-add'),
+        onPressed: _saving ? null : _submit,
+        child: const Text('Add'),
+      ),
+    ],
+  );
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
   }
 }
 

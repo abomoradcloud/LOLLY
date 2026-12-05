@@ -73,6 +73,7 @@ final class Workspace extends ChangeNotifier {
     _lastActivity = elapsed();
     if (timer.status == RunStatus.ready) _event(CompanionEvent.idle);
     await tick();
+    refreshFocusCompanion();
     _ticker = Timer.periodic(
       const Duration(milliseconds: 250),
       (_) => unawaited(tick()),
@@ -154,6 +155,7 @@ final class Workspace extends ChangeNotifier {
         await repository.savePreferences(next, timer: ready);
         if (ready != null) _showTimer(ready);
         await _reload();
+        refreshFocusCompanion();
         if (next.silent) character.clearDialogue();
         if (next.muted || next.master == 0) _platform(platform.stopSound());
         if (next.notifications && timer.status == RunStatus.running) {
@@ -332,6 +334,7 @@ final class Workspace extends ChangeNotifier {
             timer = next;
             if (resumed) time.anchor(left);
             _lastCheckpoint = nowTime;
+            if (resumed || deadlineDrift) refreshFocusCompanion();
             if (warning && settings.departures) {
               _event(CompanionEvent.focusSoon, id: next.id);
             }
@@ -381,7 +384,7 @@ final class Workspace extends ChangeNotifier {
     );
     final badges = progress.badges;
     await repository.finishTimer(history, next);
-    _showTimer(next);
+    _showTimer(next, completed: !skipped);
     await _reload();
     if (skipped) {
       _platform(platform.cancelNotification());
@@ -401,9 +404,19 @@ final class Workspace extends ChangeNotifier {
     if (settings.notifications) _platform(platform.notify(current.period));
   }
 
-  void _showTimer(TimerState next) {
+  void refreshFocusCompanion() {
+    if (!platform.hasAndroidCompanion) return;
+    _platform(platform.updateFocusCompanion(timer, settings));
+  }
+
+  void _showTimer(TimerState next, {bool completed = false}) {
     timer = next;
     remaining.value = next.remainingMs;
+    if (platform.hasAndroidCompanion) {
+      _platform(
+        platform.updateFocusCompanion(next, settings, completed: completed),
+      );
+    }
     if (!_disposed) notifyListeners();
   }
 

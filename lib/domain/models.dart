@@ -177,6 +177,8 @@ final class Preferences {
     this.companionX,
     this.companionY,
     this.clickThrough = false,
+    this.autoShowCompanion = false,
+    this.androidOverlay = false,
   });
 
   factory Preferences.fromJson(Map<String, Object?> map) {
@@ -205,6 +207,8 @@ final class Preferences {
       companionX: map['companionX'] as int?,
       companionY: map['companionY'] as int?,
       clickThrough: map['clickThrough'] as bool? ?? false,
+      autoShowCompanion: map['autoShowCompanion'] as bool? ?? false,
+      androidOverlay: map['androidOverlay'] as bool? ?? false,
     );
   }
 
@@ -213,6 +217,7 @@ final class Preferences {
   final bool reducedMotion;
   final Style style;
   final bool silent, departures, muted, music, notifications, clickThrough;
+  final bool autoShowCompanion, androidOverlay;
   final double master, musicVolume, effects, companionSize;
   final String palette;
   final int? companionX, companionY;
@@ -247,6 +252,8 @@ final class Preferences {
     'companionX': companionX,
     'companionY': companionY,
     'clickThrough': clickThrough,
+    'autoShowCompanion': autoShowCompanion,
+    'androidOverlay': androidOverlay,
   };
 }
 

@@ -11,6 +11,6 @@
 | 6 | Windows floating companion | Prior Win32 source is present. Companion verification and remaining behavior changes follow the web gate. |
 | 7 | Linux floating companion | Runner exists. A GTK companion window and runtime verification follow Windows. |
 | 8 | Android companion | Runner exists. Native storage service and an in-app draggable companion remain pending. System overlay is a separate milestone. |
-| 9 | CI and delivery | Four independent build jobs and artifact uploads are configured. Successful GitHub runs are pending. |
+| 9 | CI and delivery | Four platform jobs build and upload workflow artifacts. A version-tag push or GitHub Release publication packages and attaches the same four builds. A GitHub release run is pending. |
 
 Update this table as each target is implemented and verified. Record platform build and runtime evidence in [Platform support](PLATFORM_SUPPORT.md).

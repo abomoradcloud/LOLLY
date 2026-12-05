@@ -60,6 +60,8 @@ final class WebServices extends PlatformServices {
   }).toJS;
 
   @override
+  bool get hasPageCompanion => true;
+  @override
   bool get hasFloatingCompanion => false;
   @override
   bool get hasAudio => globalContext.hasProperty('AudioContext'.toJS).toDart;

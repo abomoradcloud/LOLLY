@@ -5,9 +5,13 @@ on:
   push:
     branches:
       - '**'
-    tags:
-      - 'v*'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      skip_checks:
+        description: Build artifacts without running the format, analysis, or test steps
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,10 +32,14 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+        if: ${{ !inputs.skip_checks }}
       - run: flutter analyze
+        if: ${{ !inputs.skip_checks }}
       - run: flutter test
+        if: ${{ !inputs.skip_checks }}
       - run: flutter build web --release --no-web-resources-cdn
       - name: Browser integration test
+        if: ${{ !inputs.skip_checks }}
         run: |
           chromedriver --port=4444 > "$RUNNER_TEMP/lolly-chromedriver.log" 2>&1 &
           driver_pid=$!
@@ -66,8 +74,11 @@ jobs:
       - run: flutter config --enable-windows-desktop
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+        if: ${{ !inputs.skip_checks }}
       - run: flutter analyze
+        if: ${{ !inputs.skip_checks }}
       - run: flutter test
+        if: ${{ !inputs.skip_checks }}
       - run: flutter build windows --release
       - uses: actions/upload-artifact@v4
         with:
@@ -92,8 +103,11 @@ jobs:
       - run: flutter config --enable-linux-desktop
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+        if: ${{ !inputs.skip_checks }}
       - run: flutter analyze
+        if: ${{ !inputs.skip_checks }}
       - run: flutter test
+        if: ${{ !inputs.skip_checks }}
       - run: flutter build linux --release
       - name: Archive the executable bundle
         run: tar -C build/linux/x64/release/bundle -czf "$RUNNER_TEMP/lolly-linux-x64.tar.gz" .
@@ -125,53 +139,14 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+        if: ${{ !inputs.skip_checks }}
       - run: flutter analyze
+        if: ${{ !inputs.skip_checks }}
       - run: flutter test
+        if: ${{ !inputs.skip_checks }}
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: lolly-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-
-  release:
-    name: Publish release assets
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [web, windows, linux, android]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download web build
-        uses: actions/download-artifact@v4
-        with:
-          name: lolly-web
-          path: release-assets/web
-      - name: Download Windows build
-        uses: actions/download-artifact@v4
-        with:
-          name: lolly-windows-x64
-          path: release-assets/windows-x64
-      - name: Download Linux build
-        uses: actions/download-artifact@v4
-        with:
-          name: lolly-linux-x64
-          path: release-assets/linux
-      - name: Download Android build
-        uses: actions/download-artifact@v4
-        with:
-          name: lolly-android-apk
-          path: release-assets/android
-      - name: Package web and Windows builds
-        run: |
-          (cd release-assets/web && zip -qr "$RUNNER_TEMP/lolly-web.zip" .)
-          (cd release-assets/windows-x64 && zip -qr "$RUNNER_TEMP/lolly-windows-x64.zip" .)
-        shell: bash
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ${{ runner.temp }}/lolly-web.zip
-            ${{ runner.temp }}/lolly-windows-x64.zip
-            release-assets/linux/lolly-linux-x64.tar.gz
-            release-assets/android/app-release.apk

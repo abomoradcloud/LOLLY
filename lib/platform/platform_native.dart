@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/android_sqlite.dart';
 import '../data/desktop_sqlite.dart';
 import '../data/sql_repository.dart';
+import '../domain/focus.dart';
 import '../domain/models.dart';
 import '../domain/repository.dart';
 import 'chiptune.dart';
@@ -44,7 +45,11 @@ PlatformServices createPlatformServices() => NativeServices();
 
 final class NativeServices extends PlatformServices {
   final _cues = ChiptuneCues();
+  bool _notificationPermission = false;
+  bool _overlayPermission = false;
 
+  @override
+  bool get hasAndroidCompanion => Platform.isAndroid;
   @override
   bool get hasFloatingCompanion => Platform.isWindows;
 
@@ -53,6 +58,54 @@ final class NativeServices extends PlatformServices {
 
   @override
   bool get hasNotifications => Platform.isAndroid || Platform.isWindows;
+  @override
+  bool get needsNotificationPermission =>
+      Platform.isAndroid && !_notificationPermission;
+  @override
+  bool get needsOverlayPermission => Platform.isAndroid && !_overlayPermission;
+
+  @override
+  Future<void> refreshPermissions() async {
+    if (Platform.isAndroid) {
+      _notificationPermission =
+          await androidFocusChannel.invokeMethod<bool>('notificationAllowed') ??
+          false;
+      _overlayPermission =
+          await androidFocusChannel.invokeMethod<bool>('overlayAllowed') ??
+          false;
+    }
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    if (!Platform.isAndroid) return true;
+    _notificationPermission =
+        await androidFocusChannel.invokeMethod<bool>('requestNotification') ??
+        false;
+    return _notificationPermission;
+  }
+
+  @override
+  Future<void> requestOverlayPermission() =>
+      androidFocusChannel.invokeMethod<void>('requestOverlay');
+
+  @override
+  Future<void> updateFocusCompanion(
+    TimerState timer,
+    Preferences settings, {
+    bool completed = false,
+  }) async {
+    if (!Platform.isAndroid) return;
+    await androidFocusChannel.invokeMethod<void>('update', {
+      'id': timer.id,
+      'target': timer.targetAt?.millisecondsSinceEpoch,
+      'remaining': timer.remainingMs,
+      'overlay': settings.androidOverlay,
+      'notifications': settings.notifications,
+      'breakPeriod': timer.period != Period.focus,
+      'completed': completed,
+    });
+  }
 
   @override
   Future<void> sound(
@@ -73,17 +126,11 @@ final class NativeServices extends PlatformServices {
   }
 
   @override
-  Future<void> schedule(Period period, DateTime target) async {
-    if (!Platform.isAndroid) return;
-    await nativePlatformChannel.invokeMethod<void>('schedule', {
-      'target': target.millisecondsSinceEpoch,
-      'body': periodNotification(period),
-    });
-  }
+  Future<void> schedule(Period period, DateTime target) async {}
 
   @override
   Future<void> cancelNotification() async {
-    if (hasNotifications) {
+    if (Platform.isWindows) {
       await nativePlatformChannel.invokeMethod<void>('cancelNotification');
     }
   }

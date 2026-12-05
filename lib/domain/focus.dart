@@ -2,6 +2,12 @@ import 'dart:math' as math;
 
 import 'models.dart';
 
+String formatCountdown(int milliseconds) {
+  final seconds = (milliseconds + 999) ~/ 1000;
+  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+  return '$minutes:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
 abstract interface class Clock {
   DateTime now();
   Duration elapsed();
