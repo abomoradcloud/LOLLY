@@ -95,7 +95,7 @@ internal class LollyDatabase(context: Context) {
         db.rawQueryWithFactory({ _, driver, table, query ->
             arguments.forEachIndexed { index, value -> bind(query, index + 1, value) }
             android.database.sqlite.SQLiteCursor(driver, table, query)
-        }, sql, null, null).use { cursor ->
+        }, sql, null, "").use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     add(cursor.columnNames.indices.associate { index ->
